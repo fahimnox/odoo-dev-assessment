@@ -34,6 +34,7 @@ _Review of both addons against the assessment PDF and the actual code, on 2026-1
 - **RF-13 (Low), FIXED:** stale requirement rows (documentation).
 - **RF-14 (Info), OPEN:** README and publication items, by plan (Stages 12 and 15).
 - **RF-15 (Info), DOCUMENTED:** analytic accounting in the browser.
+- **RF-16 (High), FIXED, VERIFIED:** the dashboard did not scroll, so a normal window cut off its charts. This one was found after the submission, on 2026-12-26.
 
 ## The three most important fixes
 
@@ -205,6 +206,24 @@ _Review of both addons against the assessment PDF and the actual code, on 2026-1
 
 - **Evidence:** Stage 09 could not try the analytic selector in a browser, because Odoo's Analytic Accounting setting is off on `azk_ee24` (D-62). This stage turned it on in the disposable `azk_ee24_test`, served it on a temporary server at http://127.0.0.1:8072 (no cron threads), and ran `scripts/tb_analytic_smoke_check.py` there as a read-only accountant (run 2, 16:22 to 16:25 UTC): PASS, 6 of 6. The wizard's Analytic Accounts field opened the preview filtered (1 account row in March 2026 with Sales Department, 7 without), the preview's dropdown recalculated the report both ways, each time equal to the engine, the XLSX equalled the engine and the PDF stated the filter, two tampered downloads were refused with AccessError, and no JavaScript error occurred.
 - **Status:** DOCUMENTED (no defect).
+
+### RF-16 (High): the dashboard did not scroll
+
+- **Found:** on 2026-12-26, after the submission, by the candidate during the manual check (TP-G-05). The check ran on the acceptance copy (port 8073), in a browser window of a 1080p screen at 100% zoom. The dashboard ended at the heading "Top 5 countries by active partners", with no scroll bar, so none of its four charts (P-24.1, P-26) could be reached.
+- **Severity:** High. In a usual window nobody could see the dashboard's main content without zooming out.
+- **Cause:**
+  - The client action's template rendered `Layout` directly.
+  - The web client's action manager hides whatever overflows it (`overflow: hidden`). Only a child with the class `o_action` becomes the full-height flex column whose `.o_content` scrolls (`web/static/src/webclient/webclient_layout.scss`).
+  - Without that class, `.o_content` grew to the page's full height (about 1,370 px) and was cut off.
+  - Standard client actions, such as `web.ReportAction`, wrap `Layout` in `<div class="o_action">`.
+- **Why the checks missed it:** `scripts/ui_smoke_check.py` sets a 1500x2300 window so that its screenshots show the whole page. At that height nothing is cut off. Its checks also read the page's DOM, which holds the hidden content too.
+- **Fix:** in `static/src/dashboard/dashboard.xml`, the template's root is now `<div class="o_action">` around `Layout`.
+  - No Python, data or view changed, so the module version stays 18.0.1.5.0.
+  - A server picks up the fix after a restart, when the asset bundle gets a new version.
+- **Check:** a new function, `check_dashboard_scrolls()`, in `scripts/ui_smoke_check.py` (step 1). In a 1500x900 window it scrolls the dashboard's content to the end, and every chart must then end inside the window. On the acceptance copy it ran through a read-only probe that imports the function ([test_results.md](test_results.md)):
+  - before the fix: FAIL at 1500x900 and at 1920x830 (scrolled 0 px; the lowest chart ended at 1,366 px);
+  - after the fix: PASS at both sizes (scrolled 499 and 569 px; the lowest chart ends at 867 of 900 px and at 797 of 830 px), with no JavaScript error.
+- **Status:** FIXED, VERIFIED.
 
 ## Checked with no finding
 

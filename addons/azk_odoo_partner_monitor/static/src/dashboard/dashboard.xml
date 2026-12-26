@@ -5,19 +5,26 @@
          website text is printed with t-esc (escaped). data-pm attributes
          are hooks for the browser smoke test. -->
     <t t-name="azk_odoo_partner_monitor.Dashboard">
-        <Layout display="{ controlPanel: {} }">
-            <t t-set-slot="control-panel-always-buttons">
-                <button t-if="state.data and state.data.is_manager" type="button" class="btn btn-primary"
-                        data-pm="sync-now" t-on-click="syncNow">Sync Now</button>
-            </t>
-            <div t-if="state.data" class="o_pm_dashboard container-fluid py-3">
-                <t t-set="data" t-value="state.data"/>
-                <t t-call="azk_odoo_partner_monitor.Dashboard.Source"/>
-                <t t-call="azk_odoo_partner_monitor.Dashboard.Sync"/>
-                <t t-call="azk_odoo_partner_monitor.Dashboard.Filters"/>
-                <t t-call="azk_odoo_partner_monitor.Dashboard.Results"/>
-            </div>
-        </Layout>
+        <!-- The o_action wrapper makes the page scroll. The action manager
+             hides whatever does not fit, and only an o_action child becomes
+             the full-height column whose o_content scrolls (rules in
+             web/static/src/webclient/webclient_layout.scss; web.ReportAction
+             uses the same wrapper). -->
+        <div class="o_action">
+            <Layout display="{ controlPanel: {} }">
+                <t t-set-slot="control-panel-always-buttons">
+                    <button t-if="state.data and state.data.is_manager" type="button" class="btn btn-primary"
+                            data-pm="sync-now" t-on-click="syncNow">Sync Now</button>
+                </t>
+                <div t-if="state.data" class="o_pm_dashboard container-fluid py-3">
+                    <t t-set="data" t-value="state.data"/>
+                    <t t-call="azk_odoo_partner_monitor.Dashboard.Source"/>
+                    <t t-call="azk_odoo_partner_monitor.Dashboard.Sync"/>
+                    <t t-call="azk_odoo_partner_monitor.Dashboard.Filters"/>
+                    <t t-call="azk_odoo_partner_monitor.Dashboard.Results"/>
+                </div>
+            </Layout>
+        </div>
     </t>
 
     <t t-name="azk_odoo_partner_monitor.Dashboard.Source">

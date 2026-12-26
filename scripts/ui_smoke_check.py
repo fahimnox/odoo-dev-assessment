@@ -14,7 +14,8 @@ Usage: python scripts/ui_smoke_check.py OUTPUT_DIR [--sync]
 
 Steps, each reported as PASS or FAIL:
   1. log in; open the home menu; open the Partner Monitor app: the dashboard
-     must be the first screen, with four rendered charts;
+     must be the first screen, with four rendered charts; in a 1500x900
+     window it must scroll until its last chart is in view;
   2. select Gold and the year 2025; the Top 5 table is read;
   3. open the first country of the Top 5: the partner list must hold as many
      records as the dashboard shows for that country;
@@ -151,6 +152,36 @@ def dashboard_facts(page):
     })()""")
 
 
+def check_dashboard_scrolls(page, output, name, width=1500, height=900):
+    """Scroll the dashboard to its end in a window smaller than the page: every
+    chart must then end inside the window. The action manager hides whatever
+    does not fit, so without the o_action wrapper of dashboard.xml the lower
+    charts could not be reached (RF-16)."""
+    page.call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=False)
+    time.sleep(1)
+    facts = page.js("""(() => {
+        const dashboard = document.querySelector('.o_pm_dashboard');
+        const content = dashboard && dashboard.closest('.o_content');
+        const charts = [...document.querySelectorAll('.o_pm_dashboard .o_pm_chart')];
+        if (!content || !charts.length) return null;
+        content.scrollTop = content.scrollHeight;
+        return {
+            scrolled: Math.round(content.scrollTop),
+            lowest: Math.round(Math.max(...charts.map((chart) => chart.getBoundingClientRect().bottom))),
+            window: window.innerHeight,
+        };
+    })()""")
+    report(f"in a {width}x{height} window the dashboard scrolls to its last chart",
+           bool(facts) and facts["lowest"] <= facts["window"],
+           f"scrolled {facts['scrolled']} px; the lowest chart ends at {facts['lowest']} px "
+           f"of {facts['window']} px" if facts else "no dashboard content found")
+    page.screenshot(os.path.join(output, name))
+    if facts:
+        page.js("document.querySelector('.o_pm_dashboard').closest('.o_content').scrollTop = 0")
+    page.call("Emulation.setDeviceMetricsOverride", width=1500, height=2300, deviceScaleFactor=1, mobile=False)
+    time.sleep(1)
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -194,6 +225,7 @@ def main():
         print(f"     bottom 5: {facts['bottom']}")
         print(f"     top 5 project sizes: {facts['topBuckets']!r}")
         page.screenshot(os.path.join(output, "stage06_dashboard_demo.png"))
+        check_dashboard_scrolls(page, output, "stage06_dashboard_scrolled.png")
 
         # 2. Gold and 2025.
         version = page.js("document.querySelector('[data-pm=summary]').innerText")

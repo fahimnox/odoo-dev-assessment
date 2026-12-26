@@ -138,6 +138,7 @@ The checks TP-PM-01 to TP-PM-05 are automated in `addons/azk_odoo_partner_monito
 - **TP-PM-20** (UI, L6): `scripts/ui_smoke_check.py` drives headless Chrome through the DevTools protocol against `azk_ee24` and saves screenshots. It checks:
   - no asset error;
   - the app opens on the dashboard with four charts;
+  - in a 1500x900 window the page scrolls until its last chart is in view (added after RF-16, 2026-12-26);
   - the charts use the dashboard graph view;
   - the demo banner;
   - Gold and 2025 applied;

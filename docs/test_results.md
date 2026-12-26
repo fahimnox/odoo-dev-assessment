@@ -21,6 +21,30 @@ Exact commands and results, newest stage first. Every result is PASS, FAIL, BLOC
 - **Screenshots and exports actually produced and committed:** [screenshots/](screenshots/) (Stages 06, 07, 09 and 10) and [samples/](samples/) (Stage 09). The Stage 11 screenshots were looked at but kept privately with the logs.
 - **Published** (Stage 15, 2026-11-17): https://github.com/fahimnox/odoo-dev-assessment, the submitted commit tagged `submission-v1` (documentation only on top of `submission-rc1`). The results above are those of that code.
 
+- **After the submission (2026-12-26):** one front-end fix on `main`, RF-16: the dashboard did not scroll (see the next section). The tag `submission-v1` keeps the submitted code.
+
+## After the submission (2026-12-26): the dashboard scroll fix (RF-16)
+
+The candidate found the defect during the manual check (TP-G-05). The checks ran on the Stage 11 acceptance copy (Compose project `azk-stage11-acc`, port 8073). The development database's interface is blocked: its Enterprise trial expired on 2026-12-16, and registering it needs the employer's subscription code. The acceptance copy's addons equal those of `submission-v1`, apart from line endings and a fixtures README.
+
+- **Probe:** a read-only script, kept privately, that imports `check_dashboard_scrolls()` from `scripts/ui_smoke_check.py`. It logs in as admin, opens the app and runs the function at 1500x900 and at 1920x830. 1920x830 is the candidate's browser at 100% zoom.
+- **Before the fix:** 2 of 4.
+  - FAIL "in a 1500x900 window the dashboard scrolls to its last chart: scrolled 0 px; the lowest chart ends at 1366 px of 900 px";
+  - FAIL at 1920x830: scrolled 0 px, 1366 of 830 px;
+  - PASS no asset or module loading error; PASS no JavaScript error.
+- **The same file in the acceptance copy:** the copy got the fixed `dashboard.xml` (the original is kept privately), then a restart of its Odoo service.
+  - The registry loaded in 43 s.
+  - Requested one at a time, `/odoo` took 82 s and the rebuilt `web.assets_web.min.js` 36 s. Both stayed under the 120 s request limit.
+- **After the fix:** 4 of 4 PASS.
+  - 1500x900: scrolled 499 px; the lowest chart ends at 867 of 900 px;
+  - 1920x830: scrolled 569 px; the lowest chart ends at 797 of 830 px;
+  - no asset or module loading error; no JavaScript error.
+  - The screenshots, kept privately, show all four charts at full size and a scroll bar.
+- **Other checks:** `python -m py_compile scripts/ui_smoke_check.py`: OK. The new template parses, and its root is `div.o_action` around `Layout`.
+- **NOT RUN:**
+  - `scripts/ui_smoke_check.py` as a whole: its steps expect a database with demo data only (the demo banner, the year 2025), and the development database's interface is blocked. Its new function ran through the probe above.
+  - The automated tests: no Python, data or view changed.
+
 ## Stage 15 (2026-11-17): publication
 
 No application check was rerun: `submission-v1` differs from `submission-rc1` only in `README.md` and files under `docs/`, and no addon code or setup file changed after the Stage 11 acceptance.

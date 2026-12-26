@@ -1,8 +1,14 @@
 # Project state
 
-_Last updated: 2026-11-17, Stage 15 (publication): the repository is public at https://github.com/fahimnox/odoo-dev-assessment, and the submitted commit is tagged `submission-v1`. Stage 13 is PAUSED and Stage 14 is DEFERRED until after publication. Stage 04 is DONE since Stage 10._
+_Last updated: 2026-12-26, after the submission: the dashboard scroll fix (RF-16), committed locally. Before that, 2026-11-17, Stage 15 (publication): the repository is public at https://github.com/fahimnox/odoo-dev-assessment, and the submitted commit is tagged `submission-v1`. Stage 13 is PAUSED and Stage 14 is DEFERRED until after publication. Stage 04 is DONE since Stage 10._
 
 ## Current position
+
+- **After the submission (2026-12-26): the dashboard scroll fix (RF-16), committed locally, not pushed.** During the candidate's manual check, the Partner Monitor dashboard did not scroll, so a normal window cut off its four charts.
+  - The fix: the template's root is now `<div class="o_action">` (`static/src/dashboard/dashboard.xml`).
+  - A new scroll check in `scripts/ui_smoke_check.py` failed before the fix and passed after it ([review_findings.md](review_findings.md), [test_results.md](test_results.md)).
+  - The acceptance copy (port 8073) runs the fixed file. The tag `submission-v1` keeps the submitted code.
+  - The candidate's manual check (T-19, TP-G-05) is in progress.
 
 - **Stage 15: DONE (2026-11-17).** Published, on the user's explicit request, to https://github.com/fahimnox/odoo-dev-assessment (public), under the GitHub account `fahimnox`, the author name of every commit.
   - **What was published:** the branch `main` with its full history, unchanged (the user chose to keep the author metadata and history), and the tags `submission-rc1` (the reviewed release candidate) and `submission-v1` (the submitted commit: `submission-rc1` plus documentation only).
