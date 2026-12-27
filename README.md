@@ -282,10 +282,16 @@ Where the assessment was silent or ambiguous, we chose a default and wrote it do
 
 ### Measured limitations
 
-- **Live website:** only the bounded samples of section 10 were read. A full sync has never run from this machine, so its duration, the site's behavior under a long crawl and rate limits in practice are unknown. Downloads are paused on the development database.
+- **Live website:** besides the bounded samples of section 10, one partial crawl ran on the acceptance copy on 2026-12-26, while Pause Website Downloads was unticked during the candidate's manual check. In about 87 minutes it read the country list, all 167 country listings and 435 of 4,572 partner pages. It met 5 timeouts and one HTTP 404, each queued for another try, and no rate limit. A full sync has not completed from this machine, so its duration is still an estimate. Downloads are paused on the development database.
 - **No conditional requests:** the site offers none, so every listing page is read daily in full.
 - **Storage cost per card** (review finding RF-11): storing a listing costs 7 queries per partner card on a first read and 4 on a repeat (benchmark at 100 and 1,000 cards). The dashboard ran 21 queries with 1,150 partners.
-- **Long units** (RF-12): one country is one unit. The largest country on 2026-11-08, the United States, has 14 listing pages: at least 42 s at the enforced spacing, about 50 s with transfers. With multi-process workers, Odoo stops a scheduled call after 120 s by default (`limit_time_real`); a bigger country would need page-level checkpoints. Multi-process mode was not tested.
+- **The server reloads itself during a long sync** (RF-17): Odoo's real-time limit, `limit_time_real` (120 s by default), covers a cron thread's whole pass over the database, and one pass runs the Sync Worker up to 10 times, about a minute each.
+  - So the default single-process server stops a long sync's pass after 2 to 3 minutes and reloads itself, and the web interface is unavailable while it restarts. During the crawl of 2026-12-26 this happened 18 times, every 4.4 to 6.2 minutes.
+  - No unit failed and no committed work was lost, but each reload throws away the batch in progress, which is read again later.
+  - A fresh install starts its first full sync at 02:00 UTC the next day (section 4), so a server left running overnight with downloads on shows this.
+  - **Fix:** start Odoo with `--limit-time-real-cron=1200` (or `limit_time_real_cron = 1200` in its configuration file), which is more than 10 batches of up to about 110 s. In the single-process server, 0 does not remove the limit. `compose.yaml` does not set the option.
+  - Multi-process workers stop the cron worker at the same limit; they were not tested.
+- **Long units** (RF-12): one country is one unit. The largest country on 2026-11-08, the United States, has 14 listing pages: at least 42 s at the enforced spacing, about 50 s with transfers. A much bigger country would need page-level checkpoints.
 - **The Trial Balance** ran a constant 15 to 16 queries per report at 2,000 and 10,000 journal items (0.03 to 0.07 s); larger volumes were not measured.
 - **One company per report:** branches are not added together, unlike the standard report (D-16).
 - **Parity** with the standard Trial Balance is claimed only for the compared cases; currency rows, Skip Zero Balance, prefixes and the level limit have no standard equivalent and are tested against hand-calculated numbers only.

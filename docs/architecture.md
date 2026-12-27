@@ -510,7 +510,7 @@ Verified Odoo 18.0 cron behavior (`odoo/addons/base/models/ir_cron.py`):
 - **Progress:** a callback reports `_notify_progress(done=..., remaining=...)`. Remaining work makes the job run again at once, and after 10 rounds it is rescheduled as soon as possible.
 - **One job, one worker:** `_acquire_one_job` locks the job row with `FOR NO KEY UPDATE SKIP LOCKED`, so the same cron never runs twice at once.
 - **Timeouts:** three consecutive time-outs without progress count as a failure. Deactivation needs 5 failures over at least 7 days.
-- **Time limits:** a cron thread's real-time limit is `limit_time_real_cron`, or `limit_time_real` (default 120 s) when that is -1.
+- **Time limits:** the real-time limit covers a cron thread's whole pass over a database: every ready job, each with up to 10 rounds. It is `limit_time_real_cron` when that is positive, and otherwise `limit_time_real` (default 120 s); a prefork server also treats 0 as no limit. Past it, the threaded server reloads itself and a prefork server kills the cron worker (review finding RF-17).
 
 Design:
 

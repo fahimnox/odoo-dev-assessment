@@ -35,6 +35,7 @@ _Review of both addons against the assessment PDF and the actual code, on 2026-1
 - **RF-14 (Info), OPEN:** README and publication items, by plan (Stages 12 and 15).
 - **RF-15 (Info), DOCUMENTED:** analytic accounting in the browser.
 - **RF-16 (High), FIXED, VERIFIED:** the dashboard did not scroll, so a normal window cut off its charts. This one was found after the submission, on 2026-12-26.
+- **RF-17 (Medium), DOCUMENTED:** Odoo's 120 s real-time limit covers a whole cron pass of up to 10 worker batches, so the default server reloads itself during a long sync. Found after the submission, on 2026-12-26; it corrects RF-12.
 
 ## The three most important fixes
 
@@ -189,6 +190,7 @@ _Review of both addons against the assessment PDF and the actual code, on 2026-1
   - The worker checks its 60-second budget between units, so a batch can last about 110 s. In multi-process mode, the scheduler kills a call after `limit_time_real_cron`, or after `limit_time_real` (120 s by default) when that is not set.
   - This Docker setup runs threaded, without that limit.
 - **Status:** DOCUMENTED. For production: raise `limit_time_real_cron`, or lower `azk_odoo_partner_monitor.worker_time_budget`. Page-level checkpoints stay the next step if live timings require them (resilience.md section 13).
+- **Corrected by RF-17 (2026-12-27):** the limit covers the cron thread's whole pass, up to 10 worker calls, and the default threaded server enforces it too, by reloading itself. So this setup does not run without the limit, and a lower time budget helps only if 10 calls fit under it. Raising `limit_time_real_cron` is the fix.
 
 ### RF-13 (Low): stale requirement rows
 
@@ -224,6 +226,32 @@ _Review of both addons against the assessment PDF and the actual code, on 2026-1
   - before the fix: FAIL at 1500x900 and at 1920x830 (scrolled 0 px; the lowest chart ended at 1,366 px);
   - after the fix: PASS at both sizes (scrolled 499 and 569 px; the lowest chart ends at 867 of 900 px and at 797 of 830 px), with no JavaScript error.
 - **Status:** FIXED, VERIFIED.
+
+### RF-17 (Medium): the default server reloads itself during a long sync
+
+- **Found:** on 2026-12-26, after the submission, during the candidate's manual check (TP-G-05) on the acceptance copy (port 8073).
+  - Pause Website Downloads was unticked there from 12:37 to 14:10 local time (10:37 to 12:10 UTC), so Run 3 read part of the live directory.
+  - The candidate saw the server restart every few minutes.
+  - Recorded on 2026-12-27.
+- **Severity:** Medium. It wastes work in a supported case: every reload throws away the batch in progress and interrupts the web interface. This happens on any server with Odoo's default time limits during a full sync, such as a fresh install on its first night.
+- **Evidence** (the acceptance copy's server log and database):
+  - The server reloaded 18 times, from 10:45:37 to 12:05:55 UTC, every 4.4 to 6.2 minutes.
+  - Each reload followed the warning that the cron thread `odoo.service.cron.cron0` had passed its "virtual real time limit", logged first at 179/120 s. Then came "Dumping stacktrace of limit exceeding threads before reloading" and "Initiating server reload".
+  - At 11:45 and 11:51, a web request thread was also over the limit when the server reloaded.
+  - Run 3 still finished 603 units: the country list, 167 country listings and 435 partner pages. Its 6 errors are real: 5 connection timeouts and one HTTP 404.
+  - The Sync Worker cron kept `failure_count` at 0, and its progress rows' `timed_out_counter` never went above 1. So Odoo never counted a time-out failure.
+  - The acceptance copy sets none of `workers`, `limit_time_real` and `limit_time_real_cron`, so it runs the threaded server with Odoo's defaults.
+- **Cause** (pinned Odoo 18.0 source):
+  - The threaded server's cron thread sets its `start_time` once per database pass, around `ir_cron._process_jobs` (`odoo/service/server.py`, `cron_thread`).
+  - Once a minute, `process_limit` compares the pass's age with `limit_time_real_cron` when that is positive, and otherwise with `limit_time_real` (120 s). The main loop then dumps the thread's stack and reloads the server.
+  - In one pass, `_run_job` calls the worker up to 10 times (`MAX_BATCH_PER_CRON_JOB`) while it reports remaining work. While partner pages wait, each call reads 20 units at one request every 3 s, or stops starting units after the 60 s time budget: about a minute per call.
+  - RF-12 assumed that the limit applies to one call and only with multi-process workers, and said that this setup runs without it. A multi-process server's watchdog (`cron_timeout`) also times the whole pass, and kills the cron worker.
+- **Fix (configuration, not applied):**
+  - Set `limit_time_real_cron` above the longest pass, for example `--limit-time-real-cron=1200`: 10 calls of up to about 110 s each, the 60 s budget plus the longest country unit. In the threaded server, 0 and -1 both fall back to `limit_time_real`.
+  - A code alternative is one call per pass, for example by reporting no remaining work and triggering the cron again. It would change the worker after the submission, so it was not made.
+- **Status:** DOCUMENTED, in README section 12, [resilience.md](resilience.md) section 13 and [architecture.md](architecture.md) section 5.6.
+  - `compose.yaml` does not set the option.
+  - The comment on `DEFAULT_TIME_BUDGET` in `models/worker.py` still describes the limit as applying to one call.
 
 ## Checked with no finding
 
